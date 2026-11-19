@@ -1,6 +1,6 @@
 Name:           issabelPBX
 Version:        2.13.0
-Release:        38
+Release:        39
 Summary:        issabelPBX
 
 License:        GPL
@@ -115,6 +115,12 @@ chmod 644 /etc/logrotate.d/issabelpbx.logrotate
 %doc
 
 %changelog
+* Thu Nov 19 2026 Issabel Foundation <info@issabel.org> - 2.13.0-39
+- IVR: add a help tooltip on the Spoken column header explaining that several
+  words can be entered for the same option, separated by commas and without
+  spaces (for example one,support), and that lowercase should be used. The
+  string is translated in es_ES; the other catalogs fall back to English.
+
 * Wed Nov 18 2026 Issabel Foundation <info@issabel.org> - 2.13.0-38
 - IVR: keep the Vosk daemon in sync with the IVR configuration. On every apply
   the dialplan generator starts and enables issabel-vosk-server when at least

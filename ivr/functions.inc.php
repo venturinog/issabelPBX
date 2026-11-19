@@ -1160,7 +1160,7 @@ function ivr_draw_entries_table_header_ivr() {
     $headers[] = ipbx_label(__('Return'), __('Return to IVR'));
 
     if($show_spoken==1) {
-        $headers[] = __('Spoken');
+        $headers[] = ipbx_label(__('Spoken'), __('Separate multiple words for the same option with commas and no spaces (for example: one,support). Any of them sends the caller to this destination. Use lowercase, as returned by the speech recognizer.'));
     }
     $headers[] = __('Delete');
 
