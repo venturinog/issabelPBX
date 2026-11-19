@@ -52,7 +52,7 @@ foreach ($entries as $e) {
         $spoken_input = array(
             'name'          => 'entries[spoken][]',
             'value'         => $e['spoken'],
-            'placeholder'   => __('spoken word'),
+            'placeholder'   => __('one,sales'),
         );
         if (empty($asr_enabled)) {
             $spoken_input['disabled'] = 'disabled';

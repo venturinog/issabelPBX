@@ -355,8 +355,8 @@ msgstr "dígitos pressionados"
 msgid "Add Entry"
 msgstr "Adicionar opção"
 
-msgid "spoken word"
-msgstr "palavra falada"
+msgid "one,sales"
+msgstr "um,vendas"
 
 msgid "Use Vosk Grammar"
 msgstr "Usar gramática Vosk"

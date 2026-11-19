@@ -1,6 +1,6 @@
 Name:           issabelPBX
 Version:        2.13.0
-Release:        39
+Release:        40
 Summary:        issabelPBX
 
 License:        GPL
@@ -115,6 +115,16 @@ chmod 644 /etc/logrotate.d/issabelpbx.logrotate
 %doc
 
 %changelog
+* Thu Nov 19 2026 Issabel Foundation <info@issabel.org> - 2.13.0-40
+- IVR: enable "Use Vosk Grammar" by default and migrate the installs that still
+  hold the old default (off in value and defaultval), preserving an explicit
+  choice. Without the phrase list Vosk runs with open vocabulary and the IVR
+  misrecognizes most spoken options.
+- IVR: trim and de-duplicate the comma-separated Spoken field when building the
+  phrase list and when matching the recognized result, so "one, sales" behaves
+  like "one,sales" and empty alternatives are ignored. The input placeholder
+  now shows the expected format.
+
 * Thu Nov 19 2026 Issabel Foundation <info@issabel.org> - 2.13.0-39
 - IVR: add a help tooltip on the Spoken column header explaining that several
   words can be entered for the same option, separated by commas and without

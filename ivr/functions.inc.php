@@ -168,6 +168,28 @@ function ivr_asr_available() {
 }
 
 /**
+ * Split the comma-separated Spoken field into individual words.
+ *
+ * Every alternative of the field sends the caller to the same destination.
+ * Items are trimmed and empties dropped, so "one, sales" behaves like
+ * "one,sales"; duplicates within the field are removed so the grammar and the
+ * comparison list stay identical.
+ *
+ * @param string $spoken Raw value of ivr_entries.spoken.
+ * @return array Words in the order they were entered.
+ */
+function ivr_spoken_words($spoken) {
+    $words = array();
+    foreach (preg_split('/,/', (string)$spoken) as $word) {
+        $word = trim($word);
+        if ($word !== '' && !in_array($word, $words, true)) {
+            $words[] = $word;
+        }
+    }
+    return $words;
+}
+
+/**
  * Start or stop the Vosk daemon according to the IVR configuration.
  *
  * The GUI is the authority here: the daemon only runs while at least one IVR
@@ -416,11 +438,13 @@ function ivr_get_config($engine) {
                         if ($entries) {
                             foreach($entries as $e) {
                                 if($e['spoken']!='') {
-                                    $allwords = array_merge($allwords,preg_split("/,/",$e['spoken']));
+                                    $allwords = array_merge($allwords, ivr_spoken_words($e['spoken']));
                                 }
                             }
-                            $word_list = '"'.implode('","',$allwords).'"';
-                            $ext->add($c, 's', '', new ext_speechactivategrammar($word_list));
+                            if (!empty($allwords)) {
+                                $word_list = '"'.implode('","',$allwords).'"';
+                                $ext->add($c, 's', '', new ext_speechactivategrammar($word_list));
+                            }
                         }
                     }
 
@@ -437,8 +461,7 @@ function ivr_get_config($engine) {
                     if($do_spoken_dialplan==1) {
                         foreach($entries as $e) {
                             if($e['spoken']!='') {
-                                $words = preg_split("/,/",$e['spoken']);
-                                foreach($words as $word) {
+                                foreach(ivr_spoken_words($e['spoken']) as $word) {
                                     $ext->add($c, 's', '', new ext_execif('$["${RESULT}" =~ "'.$word.'"]','Set','RESULT='.$e['selection']));
                                 }
                             }

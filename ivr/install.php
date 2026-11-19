@@ -635,9 +635,18 @@ if($db->IsError($check)) {
 
 
 $issabelpbx_conf =& issabelpbx_conf::create();
-// Config Section
+
+// The grammar used to be off by default. It is on now: without the phrase list
+// Vosk runs with open vocabulary and the IVR misrecognizes most options. The
+// old row is read before define_conf_setting() so only installs that still hold
+// the old default (off in both columns, i.e. never touched) are migrated; an
+// explicit admin choice survives. The UPDATE must run after the commit of
+// define_conf_setting(), which REPLACEs the row with the in-memory old value.
+$old_grammar = $db->getRow("SELECT value, defaultval FROM issabelpbx_settings "
+    . "WHERE keyword='IVR_USE_VOSK_GRAMMAR'", DB_FETCHMODE_ASSOC);
+
 $set = array();
-$set['value'] = false;
+$set['value'] = true;
 $set['defaultval'] =& $set['value'];
 $set['readonly'] = 0;
 $set['hidden'] = 0;
@@ -650,5 +659,11 @@ $set['name'] = 'Use Vosk Grammar';
 $set['description'] = "When enabled, IVR will activate a grammar (word list) to limit vosk recognition to the options word list, increasing accuracy";
 $set['type'] = CONF_TYPE_BOOL;
 $issabelpbx_conf->define_conf_setting('IVR_USE_VOSK_GRAMMAR',$set,true);
+
+if (is_array($old_grammar) && (string)$old_grammar['value'] === '0'
+    && (string)$old_grammar['defaultval'] === '0') {
+    $db->query("UPDATE issabelpbx_settings SET value='1' "
+        . "WHERE keyword='IVR_USE_VOSK_GRAMMAR'");
+}
 
 ?>

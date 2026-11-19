@@ -452,8 +452,11 @@ msgstr "dígitos presionados"
 msgid "Add Entry"
 msgstr "Añadir Opción"
 
-msgid "spoken word"
-msgstr "palabra hablada"
+msgid "one,sales"
+msgstr "uno,ventas"
+
+msgid "Separate multiple words for the same option with commas and no spaces (for example: one,support). Any of them sends the caller to this destination. Use lowercase, as returned by the speech recognizer."
+msgstr "Se pueden indicar varias palabras para la misma opción separadas por comas y sin espacios (por ejemplo: uno,soporte). Cualquiera de ellas envía la llamada a este destino. Usar minúsculas, tal como las devuelve el reconocedor de voz."
 
 msgid "Use Vosk Grammar"
 msgstr "Usar gramática Vosk"
