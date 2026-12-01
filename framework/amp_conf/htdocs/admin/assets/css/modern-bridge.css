@@ -144,6 +144,14 @@ a:hover { color: var(--pbx-ink-hover); }
 
 /* -------------------------- Otros componentes ------------------------ */
 .notification { background-color: var(--pbx-surface-2); color: var(--pbx-text); }
+/* Bulma pinta las variantes .is-<color>.is-light con tintes claros y
+ * especificidad (0,3,0), que gana a la regla anterior. En oscuro el aviso de
+ * Module Administration ("no email configured") quedaría como un bloque claro
+ * con texto claro; se repinta con un tinte ámbar oscuro y texto legible. */
+[data-theme="dark"] .notification.is-warning.is-light { background-color: #2a2210; color: #f0d489; }
+[data-theme="dark"] .notification.is-warning.is-light a { color: #fbbf24; }
+[data-theme="dark"] .notification .delete { background-color: rgba(255, 255, 255, 0.18); }
+[data-theme="dark"] .notification .delete:hover { background-color: rgba(255, 255, 255, 0.28); }
 .message-body { border-color: var(--pbx-border); color: var(--pbx-text); }
 .dropdown-content { background-color: var(--pbx-surface); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28); }
 .dropdown-item { color: var(--pbx-text); }
@@ -227,7 +235,32 @@ hr { background-color: var(--pbx-border); }
 #modulelist ul.tabbernav li.tabberactive a { color: var(--pbx-ink); background-color: var(--pbx-surface); border-color: var(--pbx-border); }
 #modulelist div.moduleinfopane { background-color: var(--pbx-surface) !important; border-color: var(--pbx-border); color: var(--pbx-text); }
 #modulelist .modulebuttons .button, #modulelist .button { background-color: var(--pbx-surface-2) !important; color: var(--pbx-text) !important; border-color: var(--pbx-border) !important; }
-#modulelist #modulelist-header, #modulelist .moduleheader { color: var(--pbx-text); }
+#modulelist #modulelist-header { color: var(--pbx-text); }
+/* Filas de la lista de módulos (Module Administration). mainstyle.css las pinta
+ * con #ededed fijo, así que en modo oscuro el texto del tema (claro) quedaba
+ * ilegible sobre la banda clara. Se usa la superficie del tema y el mismo hover
+ * de fila que las tablas. La fila es clicable (toggleInfoPane). */
+#modulelist .moduleheader {
+  background-color: var(--pbx-surface);
+  color: var(--pbx-text);
+  cursor: pointer;
+}
+#modulelist .moduleheader:hover { background-color: var(--pbx-row-hover); }
+#modulelist .moduleheader .modulename a { color: var(--pbx-ink); }
+#modulelist .moduleheader .modulename a:hover { color: var(--pbx-ink-hover); }
+#modulelist li { border-bottom-color: var(--pbx-border); }
+/* Fila de módulo vulnerable: Bulma fija #ffe08a con !important. En oscuro se
+ * cambia por un ámbar apagado con texto claro para que siga leyéndose. */
+[data-theme="dark"] #modulelist .moduleheader.has-background-warning {
+  background-color: #3a2c10 !important;
+  color: #f0d489 !important;
+}
+[data-theme="dark"] #modulelist .moduleheader.has-background-warning .column,
+[data-theme="dark"] #modulelist .moduleheader.has-background-warning .column a {
+  color: #f0d489 !important;
+}
+/* Estado "Not Installed" (mainstyle: #2B77FE) sobre superficie oscura */
+[data-theme="dark"] #modulelist .notinstalled { color: #7cb0ff; }
 #modulelist .alert { background-color: var(--pbx-surface-2); border-color: var(--pbx-border); color: var(--pbx-text); }
 
 /* Barra lateral derecha */
