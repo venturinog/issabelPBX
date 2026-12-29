@@ -457,6 +457,7 @@ class core_conf {
 
         $cert_file       = '';
         $legacy_cert_file = '';
+        $tls_method = '';
         $nat             = '';
 
         foreach($results as $result) {
@@ -475,7 +476,7 @@ class core_conf {
                 $tlsbindport = ($value<>'')?$value:$tlsbindport_df; 
             } else 
             if($kw=='method') {
-               $output3[]="method=$value";
+                $tls_method=trim($value);
             } else
             if($kw=='certfile') {
                 $cert_file=trim($result['data']);
@@ -523,6 +524,12 @@ class core_conf {
                 ? '/etc/asterisk/keys/asterisk.key' : $cert_file;
             $output3[]="cert_file=$cert_file";
             $output3[]="priv_key_file=$key_file";
+            // Asterisk/PJSIP's unspecified default can be TLS 1.0. Match
+            // the Issabel settings UI default on current Asterisk releases.
+            if ($tls_method === '' && version_compare($ast_version, '24', 'ge')) {
+                $tls_method = 'tlsv1_2';
+            }
+            if ($tls_method !== '') { $output3[]="method=$tls_method"; }
         }
 
         $output1[]="bind=$bindaddr:$bindport";
