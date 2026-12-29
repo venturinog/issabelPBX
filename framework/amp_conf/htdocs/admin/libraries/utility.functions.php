@@ -196,7 +196,9 @@ function die_issabelpbx($text, $extended_text="", $type="FATAL") {
         $amp_conf['DIE_ISSABELPBX_VERBOSE'] = true;
     }
 
-    $bt = debug_backtrace();
+    // PHP 8 rejects array/object arguments passed to trim/htmlspecialchars.
+    // Do not expose call arguments (which may include secrets) in fatal traces.
+    $bt = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS);
     issabelpbx_log(IPBX_LOG_FATAL, "die_issabelpbx(): ".$text);
 
     if (isset($_SERVER['REQUEST_METHOD'])) {
@@ -239,7 +241,7 @@ function die_issabelpbx($text, $extended_text="", $type="FATAL") {
         $cl = isset($l['class']) ? $f($l['class']) : '';
         $ty = isset($l['type']) ? $f($l['type']) : '';
         $func = $f($cl . $ty . $l['function']);
-        $trace .= sprintf($main_fmt, $l['file'], $l['line'], $func);
+        $trace .= sprintf($main_fmt, $l['file'] ?? '[internal]', $l['line'] ?? 0, $func);
         if (isset($l['args'])) foreach ($l['args'] as $i => $a) {
             $trace .= sprintf($arg_fmt, $i, $f($a));
         }
