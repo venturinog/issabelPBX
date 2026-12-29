@@ -155,7 +155,7 @@ if (!function_exists("mime_content_type")) {
 
                      default:
                         // date, ldate, ledate, leldate, beldate, lebelbe...
-                        continue;
+                        continue 2; // Skip this unsupported magic entry.
                   }
                }
                
