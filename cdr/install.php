@@ -113,14 +113,14 @@ CREATE TABLE IF NOT EXISTS `" . $db_cel_name . "`.`" . $db_cel_table_name . "` (
   `channel` varchar(80) NOT NULL,
   `dstchannel` varchar(80) NOT NULL,
   `appname` varchar(80) NOT NULL,
-  `appdata` varchar(240) NOT NULL,
+  `appdata` text NOT NULL,
   `amaflags` int(11) NOT NULL,
   `accountcode` varchar(20) NOT NULL,
   `uniqueid` varchar(32) NOT NULL,
   `linkedid` varchar(32) NOT NULL,
   `peer` varchar(80) NOT NULL,
   `userdeftype` varchar(255) NOT NULL,
-  `eventextra` varchar(255) NOT NULL default '',
+  `eventextra` text NOT NULL default '',
   `userfield` varchar(255) NOT NULL,
   PRIMARY KEY  (`id`),
   KEY `uniqueid_index` (`uniqueid`),
@@ -132,6 +132,20 @@ if(DB::IsError($check)) {
 	die_issabelpbx("Can not create $db_cel_table_name table");
 } else {
 	out(__("OK"));
+}
+
+// CEL extra JSON and application arguments can exceed the old VARCHAR limits.
+foreach (array('eventextra' => "TEXT NOT NULL DEFAULT ''", 'appdata' => 'TEXT NOT NULL') as $cel_column => $cel_definition) {
+    $cel_field = $dbcdr->getRow("SHOW COLUMNS FROM `".$db_cel_name."`.`".$db_cel_table_name."` LIKE '".$cel_column."'", DB_FETCHMODE_ASSOC);
+    if (DB::IsError($cel_field)) {
+        die_issabelpbx("Unable to inspect CEL ".$cel_column." column");
+    }
+    if (is_array($cel_field) && preg_match('/^varchar\((\d+)\)$/i', $cel_field['Type'] ?? '', $cel_field_len) && (int)$cel_field_len[1] < 4096) {
+        $cel_result = $dbcdr->query("ALTER TABLE `".$db_cel_name."`.`".$db_cel_table_name."` MODIFY COLUMN ".$cel_column." ".$cel_definition);
+        if (DB::IsError($cel_result)) {
+            die_issabelpbx("Unable to widen CEL ".$cel_column." column");
+        }
+    }
 }
 
 $issabelpbx_conf =& issabelpbx_conf::create();
