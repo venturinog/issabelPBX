@@ -150,6 +150,8 @@ class AGIDB {
 		$this->agi = $AGI; // Grab a copy of the AGI class.
 		// Load up the variables we'll need later.
 		$this->dbtype = $this->get_var("AMPDBENGINE");
+		// Issabel now reports mysqli; the internal MySQL branch uses mysqli.
+		if ($this->dbtype === "mysqli") { $this->dbtype = "mysql"; }
 		$this->dbhost = $this->get_var("AMPDBHOST");
 		$this->dbuser = $this->get_var("AMPDBUSER");
 		$this->dbpass = $this->get_var("AMPDBPASS");
