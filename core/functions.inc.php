@@ -2966,6 +2966,7 @@ function core_do_get_config($engine) {
 
       $context = 'sub-record-check';
       $exten = 's';
+      $modern_mixmonitor = version_compare($amp_conf['ASTVERSION'], '13', 'ge');
 
       $ext->add($context, $exten, '', new ext_set('REC_POLICY_MODE_SAVE','${REC_POLICY_MODE}'));
       $ext->add($context, $exten, '', new ext_gotoif('$["${BLINDTRANSFER}" = ""]', 'check'));
@@ -2974,7 +2975,14 @@ function core_do_get_config($engine) {
       if (version_compare($amp_conf['ASTVERSION'],'11','le')) {
           $ext->add($context, $exten, '', new ext_set('AUDIOHOOK_INHERIT(MixMonitor)','yes'));
       }
-      $ext->add($context, $exten, '', new ext_mixmonitor('${MIXMON_DIR}${YEAR}/${MONTH}/${DAY}/${CALLFILENAME}.${MIXMON_FORMAT}','a','${MIXMON_POST}'));
+      // Asterisk 13+ preserves the audiohook during transfer. Never add a second
+      // writer to the same recording while the tracked instance still exists.
+      if ($modern_mixmonitor) {
+          // Unknown ownership (e.g. old/on-demand recordings): avoid concurrent append.
+          $ext->add($context, $exten, '', new ext_gotoif('$["${MIXMON_ID}" = ""]', 'check'));
+          $ext->add($context, $exten, '', new ext_gotoif('$[${LEN(${MIXMONITOR(${MIXMON_ID},filename)})}]', 'check'));
+      }
+      $ext->add($context, $exten, '', new ext_mixmonitor('${MIXMON_DIR}${YEAR}/${MONTH}/${DAY}/${CALLFILENAME}.${MIXMON_FORMAT}',$modern_mixmonitor ? 'ai(MIXMON_ID)' : 'a','${MIXMON_POST}'));
       $ext->add($context, $exten, 'check', new ext_set('__MON_FMT','${IF($["${MIXMON_FORMAT}"="wav49"]?WAV:${MIXMON_FORMAT})}'));
       $ext->add($context, $exten, '', new ext_gotoif('$["${REC_STATUS}"!="RECORDING"]', 'next'));
       $ext->add($context, $exten, '', new ext_set('CDR(recordingfile)','${CALLFILENAME}.${MON_FMT}'));
@@ -3061,7 +3069,7 @@ function core_do_get_config($engine) {
       if (version_compare($amp_conf['ASTVERSION'],'11','le')) {
           $ext->add($context, $exten, '', new ext_set('AUDIOHOOK_INHERIT(MixMonitor)','yes'));
       }
-      $ext->add($context, $exten, '', new ext_mixmonitor('${MIXMON_DIR}${YEAR}/${MONTH}/${DAY}/${CALLFILENAME}.${MIXMON_FORMAT}','','${MIXMON_POST}'));
+      $ext->add($context, $exten, '', new ext_mixmonitor('${MIXMON_DIR}${YEAR}/${MONTH}/${DAY}/${CALLFILENAME}.${MIXMON_FORMAT}',$modern_mixmonitor ? 'i(MIXMON_ID)' : '','${MIXMON_POST}'));
       $ext->add($context, $exten, '', new ext_set('__REC_STATUS','RECORDING'));
       $ext->add($context, $exten, '', new ext_set('CDR(recordingfile)','${CALLFILENAME}.${MON_FMT}'));
       $ext->add($context, $exten, '', new ext_return(''));
@@ -3073,7 +3081,7 @@ function core_do_get_config($engine) {
           $ext->add($context, $exten, '', new ext_set('AUDIOHOOK_INHERIT(MixMonitor)','yes'));
       }
       $ext->add($context, $exten, '', new ext_set('MONITOR_FILENAME','${MIXMON_DIR}${YEAR}/${MONTH}/${DAY}/${CALLFILENAME}'));
-      $ext->add($context, $exten, '', new ext_mixmonitor('${MONITOR_FILENAME}.${MIXMON_FORMAT}','${MONITOR_OPTIONS}','${MIXMON_POST}'));
+      $ext->add($context, $exten, '', new ext_mixmonitor('${MONITOR_FILENAME}.${MIXMON_FORMAT}','${MONITOR_OPTIONS}'.($modern_mixmonitor ? 'i(MIXMON_ID)' : ''),'${MIXMON_POST}'));
       $ext->add($context, $exten, '', new ext_set('__REC_STATUS','RECORDING'));
       $ext->add($context, $exten, '', new ext_set('CDR(recordingfile)','${CALLFILENAME}.${MON_FMT}'));
       $ext->add($context, $exten, '', new ext_return(''));

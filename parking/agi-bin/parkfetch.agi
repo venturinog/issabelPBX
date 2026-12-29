@@ -3,73 +3,121 @@
 if ($argc < 2) {
     exit;
 }
-
 require_once "phpagi.php";
 require_once "phpagi-asmanager.php";
 
 $agi = new AGI();
-
-$ampmgruser   = get_var( "AMPMGRUSER" );
-$ampmgrpass   = get_var( "AMPMGRPASS" );
-$astman = new AGI_AsteriskManager( );
-if (!$astman->connect("127.0.0.1", $ampmgruser , $ampmgrpass)) {
-    exit (1);
+$agi->set_variable("PARK_LOOKUP_STATUS", "ERROR");
+$agi->set_variable("PARK_RECORD_STATE", "UNKNOWN");
+$agi->set_variable("PARKIE", "");
+$slot = $argv[1];
+$lot = $argv[2] ?? '';
+$channel = '';
+$ampmgruser = get_var("AMPMGRUSER");
+$ampmgrpass = get_var("AMPMGRPASS");
+$astman = new AGI_AsteriskManager();
+if (!$astman->connect("127.0.0.1", $ampmgruser, $ampmgrpass)) {
+    exit(1);
 }
-$r = $astman->send_request('Command',array('Command'=>"parkedcalls show"));
-if(preg_match('/no such command/i',$r['data'])) {
-    //12 system, parking was redone
-    $r = $astman->send_request('Command',array('Command'=>"parking show ".$argv[2]));
-    if(preg_match('/no such command/i',$r['data'])) {
-        exit (1);
+
+if ($argc >= 3) {
+    // The presence of a dialplan extension is not evidence that the slot is full.
+    // Only report EMPTY when the result for the requested lot is recognizable.
+    if (!ctype_digit($slot) || !preg_match('/^[A-Za-z0-9_.-]+$/D', $lot)) {
+        exit(1);
     }
-    $d=explode("\n",trim($r['data']));
-    $next = false;
-    foreach ($d as $k => $l) {
-        if(!$next && preg_match('/Space\s*:\s*'.$argv[1].'/',$l)) {
-            $next = true;
-        } elseif($next && preg_match('/Channel\s*:\s*(.*)/',$l,$matches)) {
-            if(empty($matches[1])) {
-                exit;
-            }
-            $channel = $matches[1];
-            break;
-        }
+    $r = $astman->send_request('Command', array('Command'=>"parking show ".$lot));
+    $lookup = parkfetch_lookup_modern($r['data'] ?? '', $lot, $slot);
+    $agi->set_variable("PARK_LOOKUP_STATUS", $lookup['status']);
+    if ($lookup['status'] === 'ERROR') {
+        $agi->verbose("Unable to determine parking occupancy; native fallback");
+        exit(1);
     }
+    $channel = $lookup['channel'];
 } else {
-    $d=explode("\n",trim($r['data']));
-    // Looks for the parking slot passed in the first ([0] column, if it finds it then
-    // it get's the channel from the second ([1]) column.
-    //
-    $channel = '';
-    foreach ($d as $l) {
-        $p= preg_split('/ /', $l,-1,PREG_SPLIT_NO_EMPTY);
-        if ($p[0] == $argv[1]) {
+    // Preserve the old pre-res_parking lookup for installations using it.
+    $r = $astman->send_request('Command', array('Command'=>"parkedcalls show"));
+    $data = $r['data'] ?? '';
+    if ($data === '' || preg_match('/no such command|command .* failed/i', $data)) {
+        exit(1);
+    }
+    foreach (explode("\n", trim($data)) as $l) {
+        $p = preg_split('/ /', $l, -1, PREG_SPLIT_NO_EMPTY);
+        if (isset($p[1]) && $p[0] === $slot) {
             $channel = $p[1];
             break;
         }
     }
 }
-if(empty($channel)) {
-    $agi->verbose("No channel found. No one is parked on this slot [".$argv[1]."]");
+if (empty($channel)) {
+    $agi->verbose("No channel found. No one is parked on this slot [".$slot."]");
 } else {
+    // Channel names are supplied by Asterisk, not by the requesting endpoint.
+    if (preg_match('/[\r\n"]/', $channel)) {
+        $agi->set_variable("PARK_LOOKUP_STATUS", "ERROR");
+        exit(1);
+    }
     $agi->verbose("Found slot full with channel [".$channel."]");
-    // Grab the Recording channel variables that we need to keep track of.
     $vars = array('MIXMON_DIR', 'YEAR', 'MONTH', 'DAY', 'CALLFILENAME', 'MIXMON_FORMAT', 'MIXMON_POST', 'MON_FMT', 'MIXMON_ID', 'REC_STATUS', 'REC_POLICY_MODE', 'RECORD_ID');
+    $imported = array();
     foreach ($vars as $v) {
         $tmpvar = get_var('IMPORT("'.$channel.'",'.$v.')');
-        if (!empty($tmpvar)) {
+        if ($tmpvar !== '') {
             $agi->set_variable($v, $tmpvar);
+            $imported[$v] = $tmpvar;
         }
     }
     $agi->set_variable("PARKIE", $channel);
+    if ($argc >= 3 && ($imported['REC_STATUS'] ?? '') === 'RECORDING') {
+        // Read the function on the parked channel itself: the ID is local to its
+        // audiohook, and a copy of REC_STATUS is not sufficient evidence.
+        $id = $imported['MIXMON_ID'] ?? '';
+        $state = 'UNKNOWN';
+        if (preg_match('/^[A-Za-z0-9_.:-]+$/D', $id)) {
+            $mr = $astman->send_request('Getvar', array('Channel'=>$channel, 'Variable'=>'MIXMONITOR('.$id.',filename)'));
+            if (($mr['Response'] ?? '') === 'Success' && array_key_exists('Value', $mr)) {
+                $state = trim($mr['Value']) !== '' ? 'ACTIVE' : 'INACTIVE';
+            }
+        }
+        $agi->set_variable("PARK_RECORD_STATE", $state);
+        $agi->verbose("Parked recording owner state: ".$state);
+    }
 }
 
-function get_var($value) {
-    global $agi;
-    $r = $agi->get_variable( $value );
-    if ($r['result'] == 1) {
-        $result = $r['data'];
-        return trim($result);
+function parkfetch_lookup_modern($data, $lot, $slot)
+{
+    $error = array('status'=>'ERROR', 'channel'=>'');
+    if (!is_string($data) || !preg_match('/^[ \t]*Parking Lot:[ \t]*'.preg_quote($lot, '/').'[ \t]*\r?$/m', $data)) {
+        return $error;
     }
-   return '';
+    $parts = preg_split('/^[ \t]*Parked Calls[ \t]*\r?$/m', $data, 2);
+    if (count($parts) !== 2) {
+        return $error;
+    }
+    $body = $parts[1];
+    if (preg_match('/^[ \t]*\(none\)[ \t]*\r?$/m', $body) &&
+        !preg_match('/^[ \t]*Space[ \t]*:/m', $body)) {
+        return array('status'=>'EMPTY', 'channel'=>'');
+    }
+    $n = preg_match_all('/^[ \t]*Space[ \t]*:[ \t]*(\d+)[ \t]*\r?\n[ \t]*Channel[ \t]*:[ \t]*([^\r\n]+)\r?$/m', $body, $rows, PREG_SET_ORDER);
+    $total = preg_match_all('/^[ \t]*Space[ \t]*:/m', $body);
+    if (!$n || $n !== $total) {
+        return $error;
+    }
+    foreach ($rows as $row) {
+        if ($row[1] === $slot && trim($row[2]) !== '') {
+            return array('status'=>'FOUND', 'channel'=>trim($row[2]));
+        }
+    }
+    return array('status'=>'EMPTY', 'channel'=>'');
+}
+
+function get_var($value)
+{
+    global $agi;
+    $r = $agi->get_variable($value);
+    if ($r['result'] == 1) {
+        return trim($r['data']);
+    }
+    return '';
 }

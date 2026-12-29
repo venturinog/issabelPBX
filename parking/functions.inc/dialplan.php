@@ -319,11 +319,21 @@ function parking_generate_parked_call() {
         $ext->add($pc, $exten, '', new ext_set('AUDIOHOOK_INHERIT(MixMonitor)','yes'));
     }
     $ext->add($pc, $exten, '', new ext_set('CDR(recordingfile)','${CALLFILENAME}.${MON_FMT}'));
-    $ext->add($pc, $exten, '', new ext_mixmonitor('${MIXMON_DIR}${YEAR}/${MONTH}/${DAY}/${CALLFILENAME}.${MIXMON_FORMAT}','a','${MIXMON_POST}'));
+    if ($ast_ge_13) {
+        // Keep recording on the parked channel when its MixMonitor is active or
+        // ownership is unknown. Append only when the tracked writer is confirmed absent.
+        $ext->add($pc, $exten, '', new ext_gotoif('$["${PARK_RECORD_STATE}" != "INACTIVE"]','next'));
+    }
+    $ext->add($pc, $exten, '', new ext_mixmonitor('${MIXMON_DIR}${YEAR}/${MONTH}/${DAY}/${CALLFILENAME}.${MIXMON_FORMAT}',$ast_ge_13 ? 'ai(MIXMON_ID)' : 'a','${MIXMON_POST}'));
     $ext->add($pc, $exten, 'next', new ext_set('CCSS_SETUP','TRUE'));
     $ext->add($pc, $exten, '', new ext_gosub('1','s','sub-user-callerid','${EXTEN}'));
+    // A declared parking extension is not necessarily occupied. Only a positive
+    // EMPTY result from the lookup takes the invalid branch; AMI errors fall back.
+    if ($ast_ge_13) {
+        $ext->add($pc, $exten, '', new ext_gotoif('$["${PARK_LOOKUP_STATUS}" = "EMPTY"]','invalid'));
+    }
     $ext->add($pc, $exten, '', new ext_gotoif('$["${ARG1}" = "" | ${DIALPLAN_EXISTS(${IF($["${ARG2}" = "default"]?parkedcalls:${ARG3})},${ARG1},1)} = 1]','pcall')); //fails here when ${ARG2} defined in ext_parkedcall
-    $ext->add($pc, $exten, '', new ext_resetcdr(''));
+    $ext->add($pc, $exten, 'invalid', new ext_resetcdr(''));
     $ext->add($pc, $exten, '', new ext_nocdr(''));
     $ext->add($pc, $exten, '', new ext_wait('1'));
     $ext->add($pc, $exten, '', new ext_noop_trace('User: ${CALLERID(all)} tried to pickup non-existent Parked Call Slot ${ARG1}'));
@@ -347,6 +357,7 @@ function parking_generate_parkedcallstimeout() {
     global $version;
 
     $ast_le_11 = version_compare($version,'11','le');
+    $modern_mixmonitor = version_compare($version,'13','ge');
     // parkedcallstimeout:
     // All timedout parked calls come here regardless of the lot, we thus use this context to route the call to their properly
     // configured destination or back to the originator through a routing table based on the slot that returned the call
@@ -360,7 +371,11 @@ function parking_generate_parkedcallstimeout() {
     if ($ast_le_11) {
         $ext->add($pc, $exten, '', new ext_set('AUDIOHOOK_INHERIT(MixMonitor)','yes'));
     }
-    $ext->add($pc, $exten, '', new ext_mixmonitor('${MIXMON_DIR}${YEAR}/${MONTH}/${DAY}/${CALLFILENAME}.${MIXMON_FORMAT}','a','${MIXMON_POST}'));
+    if ($modern_mixmonitor) {
+        $ext->add($pc, $exten, '', new ext_gotoif('$["${MIXMON_ID}" = ""]','next'));
+        $ext->add($pc, $exten, '', new ext_gotoif('$[${LEN(${MIXMONITOR(${MIXMON_ID},filename)})}]','next'));
+    }
+    $ext->add($pc, $exten, '', new ext_mixmonitor('${MIXMON_DIR}${YEAR}/${MONTH}/${DAY}/${CALLFILENAME}.${MIXMON_FORMAT}',$modern_mixmonitor ? 'ai(MIXMON_ID)' : 'a','${MIXMON_POST}'));
     $ext->add($pc, $exten, 'next', new ext_goto('1','${PARKING_SPACE}','park-return-routing'));
 }
 
