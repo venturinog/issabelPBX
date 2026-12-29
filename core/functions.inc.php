@@ -2054,7 +2054,7 @@ function core_do_get_config($engine) {
             } else {
                 $ext->add($context, $exten, '', new ext_dbdel($fm_dnd));
             }
-            $ext->add($context, $exten, 'dodial', new ext_gosub('1','s','dial','${FMGRPTIME},${DIAL_OPTIONS},${EXTEN:5}'));
+            $ext->add($context, $exten, 'dodial', new ext_gosub('1','s',($amp_conf['AST_FUNC_EXTENSION_STATE'] ? 'sub-dial-one' : 'dial'),'${FMGRPTIME},${DIAL_OPTIONS},${EXTEN:5}'));
             $ext->add($context, $exten, '', new ext_noop_trace('Ending FMGL ${FMGRP} with ${EXTEN:5} and dialstatus ${DIALSTATUS}'));
             $ext->add($context, $exten, '', new ext_hangup(''));
             // n+10(dodnd):
