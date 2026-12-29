@@ -456,6 +456,7 @@ class core_conf {
         $netmask         = array();
 
         $cert_file       = '';
+        $legacy_cert_file = '';
         $nat             = '';
 
         foreach($results as $result) {
@@ -476,10 +477,12 @@ class core_conf {
             if($kw=='method') {
                $output3[]="method=$value";
             } else
-            if($kw=='certfile' && file_exists($certlistfile)) {
-                $output3[]="cert_file=$value";
-                $output3[]="priv_key_file=$value";
-                $cert_file=$value;
+            if($kw=='certfile') {
+                $cert_file=trim($result['data']);
+            } else
+            if($kw=='certtfile') {
+                // Older installers stored the certificate under this misspelled key.
+                $legacy_cert_file=trim($result['data']);
             } else
             if(substr($kw,0,8)=="localnet") {
                 $parts = preg_split("/_/",$kw);
@@ -509,9 +512,17 @@ class core_conf {
         if(!isset($tlsbindaddr)) $tlsbindaddr = $tlsbindaddr_df;
         if(!isset($tlsbindport)) $tlsbindport = $tlsbindport_df;
 
-        if($cert_file=='' && file_exists($certlistfile)) {
-            $output3[]="cert_file=/etc/asterisk/keys/asterisk.pem";
-            $output3[]="priv_key_file=/etc/asterisk/keys/asterisk.key";
+        if (file_exists($certlistfile)) {
+            $default_cert = '/etc/asterisk/keys/asterisk.pem';
+            if ($cert_file === '') {
+                $cert_file = $legacy_cert_file !== '' ? $legacy_cert_file : $default_cert;
+            }
+            // Issabel installs a combined cert+private-key PEM. Keep support
+            // for systems with a separate readable default key.
+            $key_file = $cert_file === $default_cert && is_readable('/etc/asterisk/keys/asterisk.key')
+                ? '/etc/asterisk/keys/asterisk.key' : $cert_file;
+            $output3[]="cert_file=$cert_file";
+            $output3[]="priv_key_file=$key_file";
         }
 
         $output1[]="bind=$bindaddr:$bindport";

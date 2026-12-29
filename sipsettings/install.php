@@ -78,7 +78,7 @@ if(DB::IsError($check)) {
 
 	sql("INSERT INTO pjsipsettings (keyword,data,seq) values ('bindport','5060',1)");
 	sql("INSERT INTO pjsipsettings (keyword,data,seq) values ('tlsbindport','5061',1)");
-	sql("INSERT INTO pjsipsettings (keyword,data,seq) values ('certtfile','/etc/asterisk/keys/asterisk.pem',1)");
+	sql("INSERT INTO pjsipsettings (keyword,data,seq) values ('certfile','/etc/asterisk/keys/asterisk.pem',1)");
 	sql("INSERT INTO pjsipsettings (keyword,data,seq) values ('ALLOW_SIP_ANON','no',1)");
 
 } 
@@ -96,11 +96,12 @@ if (!$PJtlsbindport) {
 	sql("INSERT INTO pjsipsettings (keyword,data,seq) values ('tlsbindport','5061',1)");
 	out(__("Add tlsbindport.."));
 }
-$sql = "SELECT data FROM pjsipsettings WHERE keyword = 'certtfile'";
-$PJcerttfile = sql($sql,'getOne');
-if (!$PJcerttfile) {
-	sql("INSERT INTO pjsipsettings (keyword,data,seq) values ('certtfile','/etc/asterisk/keys/asterisk.pem',1)");
-	out(__("Add certfile.."));
+$PJcertfile = sql("SELECT COUNT(*) FROM pjsipsettings WHERE keyword='certfile' AND seq=1 AND type=0",'getOne');
+if (!$PJcertfile) {
+    $legacy = sql("SELECT data FROM pjsipsettings WHERE keyword='certtfile' AND seq=1 AND type=0",'getOne');
+    $cert = is_string($legacy) && trim($legacy) !== '' ? $legacy : '/etc/asterisk/keys/asterisk.pem';
+    sql("INSERT INTO pjsipsettings (keyword,data,seq,type) VALUES ('certfile',".q($cert).",1,0)");
+    out(__("Add certfile.."));
 }
 $sql = "SELECT data FROM pjsipsettings WHERE keyword = 'ALLOW_SIP_ANON'";
 $PJALLOW_SIP_ANON = sql($sql,'getOne');
