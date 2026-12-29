@@ -62,6 +62,9 @@ class queues_conf {
 		// Asterisk 1.4 does not like blank assignments so just don't put them there
 		//
 		$ver12 = version_compare($ast_version, '1.4', 'lt');
+		// Asterisk 24 rejects these legacy app_queue settings; preserve DB values for older engines.
+		$ast_ge_24 = version_compare($ast_version, '24', 'ge');
+		$removed_queue_keys = array('eventmemberstatus','eventwhencalled','monitor-type');
 		$ver16 = version_compare($ast_version, '1.6', 'ge');
 		$ast_ge_14_25 = version_compare($ast_version,'1.4.25','ge');
 		$ast_ge_18 = version_compare($ast_version,'1.8','ge');
@@ -74,6 +77,7 @@ class queues_conf {
 			die($results->getMessage());
 		}
 		foreach ($results as $result) {
+			if ($ast_ge_24 && in_array(strtolower($result['keyword']), $removed_queue_keys, true)) { continue; }
 			if (!$ver12 && trim($result['data']) == '') {
 				continue;
 			}
@@ -118,6 +122,7 @@ class queues_conf {
 			unset($results2['member']);
 
 			foreach ($results2 as $keyword => $data) {
+				if ($ast_ge_24 && in_array(strtolower($keyword), $removed_queue_keys, true)) { continue; }
 				if ($ver12){
 					switch($keyword){
 						case 'ringinuse': 
@@ -140,7 +145,7 @@ class queues_conf {
 						case 'skip_joinannounce': 
 							break;
 						case 'monitor-format':
-							if (strtolower($data) != 'no'){
+							if (!$ast_ge_24 && strtolower($data) != 'no'){
 								$output .= "monitor-type=mixmonitor\n";
 							}
 							break;
@@ -208,6 +213,7 @@ class queues_conf {
 
 			if (isset($this->_queues_additional[$result[0]])) {
 				foreach($this->_queues_additional[$result[0]] as $qsetting) {
+					if ($ast_ge_24 && in_array(strtolower($qsetting['key']), $removed_queue_keys, true)) { continue; }
 					$output .= $qsetting['key'] . "=" . $qsetting['value'] . "\n";
 				}
 			}
@@ -242,6 +248,7 @@ class queues_conf {
 
 		if (isset($this->_queues_general) && is_array($this->_queues_general)) {
 			foreach ($this->_queues_general as $values) {
+				if (version_compare($ast_version, '24', 'ge') && in_array(strtolower($values['key']), array('eventmemberstatus','eventwhencalled','monitor-type'), true)) { continue; }
 				$output .= $values['key']."=".$values['value']."\n";
 			}
 		}
