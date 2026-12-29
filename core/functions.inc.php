@@ -3230,7 +3230,7 @@ function core_do_get_config($engine) {
           $ext->add($context, $exten, '', new ext_set('__TrunkOrder',$TrunkOrder++));
           $ext->add($context, $exten, '', new ext_set('__TrunksTotal',$TrunksTotal));
           $ext->add($context, $exten, '', new ext_set('__FAILOVERTRUNKS',$FailoverTrunks));
-              $ext->add($context, $exten, '', new ext_gosub('1','s',$trunk_sub, $trunk_id . ',' . $pattern['prepend_digits'] . '${EXTEN' . $offset . '},' . $password . ',' . $trunk_table[$trunk_id]['continue']));
+              $ext->add($context, $exten, '', new ext_gosub('1','s','sub-' . $trunk_sub, $trunk_id . ',' . $pattern['prepend_digits'] . '${EXTEN' . $offset . '},' . $password . ',' . $trunk_table[$trunk_id]['continue']));
               $password = '';
               $trunk_type_needed['sub-' . $trunk_sub] = true;
             }
@@ -3584,6 +3584,7 @@ function core_do_get_config($engine) {
             $ext->add($context, $exten, '', new ext_noop('Dial failed for some reason with DIALSTATUS = ${DIALSTATUS} and HANGUPCAUSE = ${HANGUPCAUSE}'));
             $ext->add($context, $exten, '', new ext_gotoif('$["${ARG4}" = "on"]','continue,1', 's-${DIALSTATUS},1'));
             $ext->add($context, $exten, 'chanfull', new ext_noop('max channels used up'));
+            $ext->add($context, $exten, '', new ext_return(''));
 
             $exten = "pjsipdial";
             $ext->add($context,$exten,'', new ext_set('PJ', '${CUT(DIALSTR,/,2)}'));
@@ -3673,9 +3674,12 @@ function core_do_get_config($engine) {
             }
             $ext->add($context, $exten, 'noreport', new ext_noop('TRUNK Dial failed due to ${DIALSTATUS} HANGUPCAUSE: ${HANGUPCAUSE} - failing through to other trunks'));
             $ext->add($context, $exten, '', new ext_set('CALLERID(number)', '${AMPUSER}'));
+            $ext->add($context, $exten, '', new ext_return(''));
 
             $ext->add($context, 'disabletrunk', '', new ext_noop('TRUNK: ${OUT_${DIAL_TRUNK}} DISABLED - falling through to next trunk'));
+            $ext->add($context, 'disabletrunk', '', new ext_return(''));
             $ext->add($context, 'bypass', '', new ext_noop('TRUNK: ${OUT_${DIAL_TRUNK}} BYPASSING because dialout-trunk-predial-hook'));
+            $ext->add($context, 'bypass', '', new ext_return(''));
 
             $ext->add($context, 'h', '', new ext_gosub('1','s','sub-hangupcall',''));
             } // if trunk_type_needed
@@ -4158,6 +4162,7 @@ function core_do_get_config($engine) {
             }
             $ext->add($context, $exten, '', new ext_set('CDR(outbound_cnum)','${CALLERID(num)}'));
             $ext->add($context, $exten, '', new ext_set('CDR(outbound_cnam)','${CALLERID(name)}'));
+            $ext->add($context, $exten, '', new ext_return(''));
 
 
             // Combined from-zpatel / from-dahdi and all subs now from-dahdi-channum
