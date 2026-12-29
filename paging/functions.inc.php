@@ -117,7 +117,8 @@ function paging_get_config($engine) {
                 $ext->add($context, $code, '', new ext_setvar('_ANSWERFUNC', ''));
 
                 $ext->add($context, $code, '', new ext_gotoif('$[${LOOPCNT} > 1 ]', 'pagemode'));
-                $ext->add($context, $code, '', new ext_gosub('1','s','autoanswer','${DEVICES}'));
+                $ext->add($context, $code, '', new ext_gosub('1','s','sub-autoanswer','${DEVICES}'));
+                $ext->add($context, $code, '', new ext_gotoif('$["${DIAL}" = ""]', 'end'));
 
         if ($ast_ge_14) {
                   $ext->add($context, $code, 'check', new ext_chanisavail('${DIAL}', 's'));
@@ -134,7 +135,7 @@ function paging_get_config($engine) {
                     $ext->add($context, $code, '', new ext_set('CONNECTEDLINE(name,i)', '${DB(AMPUSER/${EXTEN:' . $len . '}/cidname)}'));
                     $ext->add($context, $code, '', new ext_set('CONNECTEDLINE(num)', '${EXTEN:' . $len . '}'));
                 }
-                $ext->add($context, $code, 'godial', new ext_dial('${DIAL}','${DTIME},' . $dopt . '${DOPTIONS}${INTERCOM_EXT_DOPTIONS}b(autoanswer^s^1(${ALERTINFO},${CALLINFO}))'));
+                $ext->add($context, $code, 'godial', new ext_dial('${DIAL}','${DTIME},' . $dopt . '${DOPTIONS}${INTERCOM_EXT_DOPTIONS}b(autoanswer^s^1(${ALERTINFO}^${CALLINFO}))'));
 
 
         $ext->add($context, $code, 'end', new ext_execif('$[${INTERCOM_RETURN}]', 'Return'));
@@ -319,7 +320,19 @@ function paging_get_config($engine) {
             // If there are no phone specific auto-answer vars, then we don't care what the phone is below
             //
             if (!empty($autoanswer_arr)) {
-                $ext->add($sub, "s", '', new ext_setvar('phone', '${SIPPEER(${CUT(DIAL,/,2)}:useragent)}'));
+                // PJSIP: resolve one AoR and one registered contact. Ambiguous or absent contacts use generic defaults.
+                $ext->add($sub, "s", '', new ext_setvar('phone', ''));
+                $ext->add($sub, "s", '', new ext_gotoif('$["${DIAL:0:6}" != "PJSIP/"]', 'ua_ready'));
+                $ext->add($sub, "s", '', new ext_setvar('PAGING_UA_AORS', '${PJSIP_ENDPOINT(${CUT(DIAL,/,2)},aors)}'));
+                $ext->add($sub, "s", '', new ext_gotoif('$["${PAGING_UA_AORS}" = ""]', 'ua_ready'));
+                $ext->add($sub, "s", '', new ext_setvar('PAGING_UA_AOR', '${SHIFT(PAGING_UA_AORS)}'));
+                $ext->add($sub, "s", '', new ext_gotoif('$["${PAGING_UA_AORS}" != "" | "${PAGING_UA_AOR}" = ""]', 'ua_ready'));
+                $ext->add($sub, "s", '', new ext_setvar('PAGING_UA_CONTACTS', '${PJSIP_AOR(${PAGING_UA_AOR},contact)}'));
+                $ext->add($sub, "s", '', new ext_gotoif('$["${PAGING_UA_CONTACTS}" = ""]', 'ua_ready'));
+                $ext->add($sub, "s", '', new ext_setvar('PAGING_UA_CONTACT', '${SHIFT(PAGING_UA_CONTACTS)}'));
+                $ext->add($sub, "s", '', new ext_gotoif('$["${PAGING_UA_CONTACTS}" != "" | "${PAGING_UA_CONTACT}" = ""]', 'ua_ready'));
+                $ext->add($sub, "s", '', new ext_setvar('phone', '${FILTER(0-9A-Za-z ._:/,${PJSIP_CONTACT(${PAGING_UA_CONTACT},user_agent)})}'));
+                $ext->add($sub, "s", 'ua_ready', new ext_noop('Paging User-Agent: ${phone}'));
             }
             // We used to set all the variables here (ALERTINFO, CALLINFO, etc. That has been moved to each
             // paging group and the intercom main sub, since it was redundant for every phone causing a lot
@@ -351,23 +364,26 @@ function paging_get_config($engine) {
                 }
             }
 
-            // Now any adjustments have been made, set the headers and done
-            //
+            // Vendor-specific variables are passed to the called channel's pre-dial handler.
             if ($has_answerfunc) {
                 $ext->add($sub, "s", '', new ext_gotoif('$["${ANSWERFUNC}" != ""]','macro2'));
             }
-            $ext->add($sub, "s", '', new ext_gosubif('$["${ALERT_INFO}"!="" & "${HASH(SIPHEADERS,Alert-Info)}"=""]', 'func-set-sipheader,s,1', false, 'Alert-Info,${ALERT_INFO}', false));
-            $ext->add($sub, "s", '', new ext_gosubif('$["${CALLINFO}"!="" & "${HASH(SIPHEADERS,Call-Info)}"=""]', 'func-set-sipheader,s,1',false,'Call-Info,${CALLINFO}', false));
             $ext->add($sub, "s", '', new ext_execif('$["${SIPURI}" != ""]', 'Set','__SIP_URI_OPTIONS=${SIPURI}'));
-            $ext->add($sub, "s", 'macro', new ext_gosub('1','s','${DB(DEVICE/${ARG1}/autoanswer/macro)}','${ARG1}'), 'n',2);
+            $ext->add($sub, "s", '', new ext_return());
+            $ext->add($sub, "s", 'macro', new ext_gosub('1','s','${DB(DEVICE/${ARG1}/autoanswer/macro)}','${ARG1}'));
+            $ext->add($sub, "s", '', new ext_return());
             if ($has_answerfunc) {
-                $ext->add($sub, "s", 'macro2', new ext_gosub('1','s','${ANSWERFUNC}','${ARG1}'), 'n',2);
+                $ext->add($sub, "s", 'macro2', new ext_gosub('1','s','${ANSWERFUNC}','${ARG1}'));
+                $ext->add($sub, "s", '', new ext_return());
             }
-
 
             // Sub to apply SIP Headers to channel.
             //   function ext_gosubif($condition, $true_priority, $false_priority = false, $true_args = '', $false_args = '') {
             //
+            // Existing vendor settings contain complete header strings; PJSIP_HEADER requires only values.
+            $ext->add("autoanswer", "s", '', new ext_execif('$["${ARG1:0:11}" = "Alert-Info:"]', 'Set', 'ARG1=${TRIM(${ARG1:11})}'));
+            $ext->add("autoanswer", "s", '', new ext_execif('$["${ARG1:0:5}" = "info="]', 'Set', 'ARG1=${ARG1:5}'));
+            $ext->add("autoanswer", "s", '', new ext_execif('$["${ARG2:0:10}" = "Call-Info:"]', 'Set', 'ARG2=${TRIM(${ARG2:10})}'));
             $ext->add("autoanswer", "s", '', new ext_gosubif('$["${ARG1}" != ""]', 'func-set-sipheader,s,1', false, 'Alert-Info,${ARG1}'));
             $ext->add("autoanswer", "s", '', new ext_gosubif('$["${ARG2}" != ""]', 'func-set-sipheader,s,1', false, 'Call-Info,${ARG2}'));
             $ext->add("autoanswer", "s", '', new ext_gosub('func-apply-sipheaders,s,1'));
@@ -379,7 +395,7 @@ function paging_get_config($engine) {
                 foreach ($custom_vars as $key => $value) {
                     $ext->add($apppaging, '_AUTOASWER.', '', new ext_setvar('_'.ltrim($key,'_'), $value));
                 }
-                $ext->add($apppaging, '_AUTOASWER.', '', new ext_gosub('1','s','autoanswer','${EXTEN:9}'));
+                $ext->add($apppaging, '_AUTOASWER.', '', new ext_gosub('1','s','sub-autoanswer','${EXTEN:9}'));
                 $ext->add($apppaging, '_AUTOASWER.', '', new ext_return());
             }
 
@@ -415,9 +431,10 @@ function paging_get_config($engine) {
             if (!empty($custom_vars)) {
                 $ext->add($apppaging, "_PAGE.", 'SKIPCHECK', new ext_gosub('AUTOASWER${EXTEN:4},1'));
             } else {
-                $ext->add($apppaging, "_PAGE.", 'SKIPCHECK', new ext_gosub('1','s','autoanswer', '${EXTEN:4}'));
+                $ext->add($apppaging, "_PAGE.", 'SKIPCHECK', new ext_gosub('1','s','sub-autoanswer', '${EXTEN:4}'));
             }
-            $ext->add($apppaging, "_PAGE.", '', new ext_dial('${DIAL}','${DTIME},${DOPTIONS}b(autoanswer^s^1(${ALERTINFO},${CALLINFO}))'));
+            $ext->add($apppaging, "_PAGE.", '', new ext_gotoif('$["${DIAL}" = ""]', 'skipself'));
+            $ext->add($apppaging, "_PAGE.", '', new ext_dial('${DIAL}','${DTIME},${DOPTIONS}b(autoanswer^s^1(${ALERTINFO}^${CALLINFO}))'));
             $ext->add($apppaging, "_PAGE.", 'skipself', new ext_hangup());
 
             // Try ChanSpy Version
