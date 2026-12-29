@@ -1006,6 +1006,7 @@ class core_conf {
 
         $output_auth = array();
         foreach($auth as $id=>$data) {
+            if (($authentication[$id] ?? 'none') === 'none') { continue; }
             $output_auth[]="[$id]";
             $output_auth[]="type=auth";
             $output_auth[]="auth_type=userpass";
