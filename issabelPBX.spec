@@ -1,6 +1,6 @@
 Name:           issabelPBX
 Version:        2.13.0
-Release:        40
+Release:        41
 Summary:        issabelPBX
 
 License:        GPL
@@ -115,6 +115,13 @@ chmod 644 /etc/logrotate.d/issabelpbx.logrotate
 %doc
 
 %changelog
+* Tue Dec 29 2026 Issabel Foundation <info@issabel.org> - 2.13.0-41
+- Apply the Issabel 6 Alpha fixes for PHP 8.3, Asterisk 24 and PJSIP:
+  error handler traces, MIME control flow, ODBC and queue generation,
+  NoCDR replacement, ring group and Follow Me returns, outbound route
+  sub-contexts, PJSIP auth and TLS transport, CEL payload persistence,
+  MixMonitor/parking recording, paging autoanswer and trunkbalance mysqli.
+
 * Thu Nov 19 2026 Issabel Foundation <info@issabel.org> - 2.13.0-40
 - IVR: enable "Use Vosk Grammar" by default and migrate the installs that still
   hold the old default (off in value and defaultval), preserving an explicit
