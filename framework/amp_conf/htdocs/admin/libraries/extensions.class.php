@@ -778,7 +778,7 @@ class ext_resetcdr extends extension {
 
 class ext_nocdr extends extension {
     function output() {
-        return "NoCDR()";
+        return "Set(CDR_PROP(disable)=1)";
     }
 }
 

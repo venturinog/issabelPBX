@@ -3286,7 +3286,7 @@ function core_do_get_config($engine) {
                 $context = 'bad-number';
                 $exten = '_X.';
                 $ext->add($context, $exten, '', new extension('ResetCDR()'));
-                $ext->add($context, $exten, '', new extension('NoCDR()'));
+                $ext->add($context, $exten, '', new ext_nocdr(''));
                 $ext->add($context, $exten, '', new ext_progress());
                 $ext->add($context, $exten, '', new ext_wait('1'));
                 $ext->add($context, $exten, '', new ext_progress());
